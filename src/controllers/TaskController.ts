@@ -75,7 +75,7 @@ export class TaskController {
 
             const { status } = req.body
             await task.updateOne({ status })
-            res.json({ msg: 'Se ha actualizado' })
+            res.send('Status de tarea actualizado')
 
         } catch (error) {
             console.log(colors.bgRed('Ha ocurrido un error. Detalles a continuación'))
