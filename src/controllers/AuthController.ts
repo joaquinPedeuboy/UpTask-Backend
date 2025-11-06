@@ -38,7 +38,7 @@ export class AuthController {
             })
 
             await Promise.allSettled([user.save(), token.save()])
-            res.send('desde /api/auth cuenta creada')
+            res.send('Cuenta Creada Correctamente, revisa tu email para confirmarla')
         } catch (error) {
             res.status(500).json({error: 'Hubo un error'})
         }
