@@ -1,10 +1,10 @@
 import type {Request, Response} from 'express'
 
 import User from '../models/User'
-import { hashPassword } from '../utils/auth'
+import { checkPassword, hashPassword } from '../utils/auth'
 import Token from '../models/Token'
 import { generateToken } from '../utils/token'
-import { transporter } from '../config/nodemailer'
+import { AuthEmail } from '../emails/AuthEmail'
 
 export class AuthController {
 
@@ -30,13 +30,11 @@ export class AuthController {
             token.token = generateToken()
             token.user = user.id
 
-            // Enviar Email
-            await transporter.sendMail({
-                from: 'Uptask <admin@uptask.com>',
-                to: user.email,
-                subject: 'Uptask - Confirma tu cuenta',
-                text: 'Uptask - Confirma tu cuenta',
-                html: `<p>Probando email</p>`
+            // Enviar email
+            AuthEmail.sendConfirmationEmail({
+                email: user.email,
+                name: user.name,
+                token: token.token
             })
 
             await Promise.allSettled([user.save(), token.save()])
@@ -45,5 +43,66 @@ export class AuthController {
             res.status(500).json({error: 'Hubo un error'})
         }
 
+    }
+
+    static confirmAccount = async (req: Request, res: Response) => {
+        try {
+            const { token } = req.body
+
+            const tokenExists = await Token.findOne({token})
+            if(!tokenExists) {
+                const error = new Error('Token no valido')
+                return res.status(404).json({error: error.message})
+            }
+
+            const user = await User.findById(tokenExists.user)
+            user.confirmed = true
+
+            await Promise.allSettled([
+                user.save(),
+                tokenExists.deleteOne()
+            ])
+            res.send('Cuenta confirmada correctamente')
+        } catch (error) {
+            res.status(500).json({error: 'Hubo un error'})
+        }
+    }
+
+    static login = async (req: Request, res: Response) => {
+        try {
+            const { email, password } = req.body
+            const user = await User.findOne({email})
+            if(!user) {
+                const error = new Error('Usuario no encontrado')
+                return res.status(404).json({error: error.message})
+            }
+            if(!user.confirmed) {
+                const token = new Token()
+                token.user = user.id
+                token.token = generateToken()
+                await token.save()
+
+                // Enviar email
+                AuthEmail.sendConfirmationEmail({
+                    email: user.email,
+                    name: user.name,
+                    token: token.token
+                })
+
+                const error = new Error('Cuenta no confirmada, hemos enviado un email de confirmación')
+                return res.status(401).json({error: error.message})
+            }
+
+            // Revisar password
+            const isPasswordCorrect = await checkPassword(password, user.password)
+            if(!isPasswordCorrect) {
+                const error = new Error('Password Incorrecto')
+                return res.status(401).json({error: error.message})
+            }
+
+            res.send('Autenticado')
+        } catch (error) {
+            res.status(500).json({error: 'Hubo un error'})
+        }
     }
 }

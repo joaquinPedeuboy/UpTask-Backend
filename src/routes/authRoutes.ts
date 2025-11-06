@@ -36,6 +36,22 @@ router.post('/create-account',
     AuthController.createAccount
 )
 
+router.post('/confirm-account',
+    body('token')
+        .notEmpty().withMessage('El token no puede ir vacio'),
+    handleInputErrores,
+    AuthController.confirmAccount
+)
 
+router.post('/login',
+    body('email')
+        .trim()
+        .normalizeEmail()
+        .isEmail().withMessage('El email no es válido'),
+    body('password')
+        .notEmpty().withMessage('El password no puede ir vacio'),
+    handleInputErrores,
+    AuthController.login
+)
 
 export default router
